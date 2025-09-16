@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>RSA ASCII 체험</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #f6f8fb; margin: 0; }
+  header { background: #2b7cff; color: white; padding: 10px; text-align: center; }
+  nav { display: flex; justify-content: center; gap: 10px; background: #e6eef7; padding: 10px; }
+  nav button { padding: 8px 14px; border: none; border-radius: 6px; cursor: pointer; }
+  nav button.active { background: #2b7cff; color: white; }
+  .section { display: none; max-width: 800px; margin: 20px auto; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+  h2 { margin-top: 0; }
+  input, textarea, button { margin-top: 8px; padding: 8px; width: 100%; box-sizing: border-box; border: 1px solid #ccc; border-radius: 6px; }
+  button.action { background: #2b7cff; color: white; border: none; }
+  pre { background: #f4f4f4; padding: 10px; border-radius: 6px; overflow-x: auto; }
+  ul.msg-list { list-style:none; padding:0; }
+  ul.msg-list li { background:#f9f9f9; margin:6px 0; padding:8px; border-radius:6px; display:flex; justify-content:space-between; align-items:center; }
+  ul.msg-list button { width:auto; padding:4px 8px; margin-left:6px; }
+</style>
+</head>
+<body>
+<header><h1>RSA ASCII 체험 사이트</h1></header>
+<nav>
+  <button onclick="showSection('theory')" id="btnTheory" class="active">원리와 예시</button>
+  <button onclick="showSection('encrypt')" id="btnEncrypt">암호화</button>
+  <button onclick="showSection('decrypt')" id="btnDecrypt">복호화</button>
+  <button onclick="showSection('messages')" id="btnMessages">메시지함</button>
+</nav>
+
+<div id="theory" class="section" style="display:block">
+  <h2>1. RSA 원리와 예시</h2>
+  <p><strong>RSA 기본 개념</strong></p>
+  <ul>
+    <li>두 개의 소수 p, q를 고른다. (여기서는 p=61, q=53)</li>
+    <li>n = p × q = 3233</li>
+    <li>φ(n) = (p-1)(q-1) = 3120</li>
+    <li>공개키 (e, n) = (17, 3233)</li>
+    <li>개인키 (d, n) = (2753, 3233)</li>
+  </ul>
+  <p><strong>암호화/복호화 공식</strong></p>
+  <ul>
+    <li>암호화: c = m<sup>e</sup> mod n</li>
+    <li>복호화: m = c<sup>d</sup> mod n</li>
+  </ul>
+  <p><strong>예시: "LOVE"</strong></p>
+  <pre>
+'L' → ASCII 76 → 76^17 mod 3233 = 1313
+'O' → ASCII 79 → 79^17 mod 3233 = 745
+'V' → ASCII 86 → 86^17 mod 3233 = 1315
+'E' → ASCII 69 → 69^17 mod 3233 = 1632
+
+암호문 = [1313, 745, 1315, 1632]
+
+복호화:
+1313^2753 mod 3233 = 76 → 'L'
+745^2753 mod 3233 = 79 → 'O'
+1315^2753 mod 3233 = 86 → 'V'
+1632^2753 mod 3233 = 69 → 'E'
+
+복원된 평문 = "LOVE"
+  </pre>
+</div>
+
+<div id="encrypt" class="section">
+  <h2>2. 암호화</h2>
+  <label>평문 입력 (영문/숫자/공백, ASCII만):</label>
+  <input id="plain">
+  <button class="action" onclick="encrypt()">암호화</button>
+  <p id="asciiOut"></p>
+  <p id="cipherOut"></p>
+</div>
+
+<div id="decrypt" class="section">
+  <h2>3. 복호화</h2>
+  <label>암호문 입력 (쉼표로 구분된 숫자):</label>
+  <input id="cipherIn">
+  <button class="action" onclick="decrypt()">복호화</button>
+  <p id="decodedOut"></p>
+</div>
+
+<div id="messages" class="section">
+  <h2>4. 메시지함</h2>
+  <p>여기에는 내가 암호화한 메시지가 저장됩니다.</p>
+  <ul id="msgList" class="msg-list"></ul>
+  <button onclick="clearMessages()">전체 삭제</button>
+</div>
+
+<script>
+function showSection(id) {
+  document.querySelectorAll('.section').forEach(sec => sec.style.display='none');
+  document.querySelectorAll('nav button').forEach(btn => btn.classList.remove('active'));
+  document.getElementById(id).style.display='block';
+  document.getElementById('btn'+id.charAt(0).toUpperCase()+id.slice(1)).classList.add('active');
+  if (id==='messages') renderMessages();
+}
+
+function modPow(base, exp, mod) {
+  base = BigInt(base) % BigInt(mod);
+  let result = 1n;
+  let e = BigInt(exp);
+  while (e > 0n) {
+    if (e & 1n) result = (result * base) % BigInt(mod);
+    base = (base * base) % BigInt(mod);
+    e >>= 1n;
+  }
+  return result;
+}
+
+const e = 17n, d = 2753n, n = 3233n;
+
+function encrypt() {
+  const text = document.getElementById("plain").value;
+  if (!text) { alert("평문을 입력하세요."); return; }
+  const codes = [];
+  const cipherParts = [];
+  for (let ch of text) {
+    const code = ch.charCodeAt(0);
+    codes.push(ch + "→" + code);
+    const c = modPow(BigInt(code), e, n);
+    cipherParts.push(c.toString());
+  }
+  const cipher = cipherParts.join(", ");
+  document.getElementById("asciiOut").innerText = "ASCII 변환: " + codes.join(", ");
+  document.getElementById("cipherOut").innerText = "암호문: " + cipher;
+  saveMessage(cipher);
+}
+
+function decrypt() {
+  const cipher = document.getElementById("cipherIn").value;
+  if (!cipher) { alert("암호문을 입력하세요."); return; }
+  const parts = cipher.split(",").map(s => s.trim()).filter(Boolean);
+  let result = "";
+  const steps = [];
+  for (let p of parts) {
+    const m = modPow(BigInt(p), d, n);
+    steps.push(p + "^d mod n = " + m.toString());
+    result += String.fromCharCode(Number(m));
+  }
+  document.getElementById("decodedOut").innerText = "복호화 결과: " + result + " (단계: " + steps.join(", ") + ")";
+}
+
+// 메시지 저장/불러오기
+function saveMessage(cipher) {
+  let list = JSON.parse(localStorage.getItem("rsa_messages")||"[]");
+  list.push({ text:cipher, time:new Date().toLocaleString() });
+  localStorage.setItem("rsa_messages", JSON.stringify(list));
+}
+
+function renderMessages() {
+  let list = JSON.parse(localStorage.getItem("rsa_messages")||"[]");
+  const ul = document.getElementById("msgList");
+  ul.innerHTML="";
+  if (list.length===0) { ul.innerHTML="<li>저장된 메시지가 없습니다.</li>"; return; }
+  list.forEach((msg,idx)=>{
+    const li=document.createElement("li");
+    li.innerHTML="<span>["+msg.time+"] "+msg.text+"</span>";
+    const btn=document.createElement("button");
+    btn.textContent="복호화";
+    btn.onclick=()=>{
+      document.getElementById("cipherIn").value=msg.text;
+      showSection('decrypt');
+      decrypt();
+    };
+    const del=document.createElement("button");
+    del.textContent="삭제";
+    del.onclick=()=>{ deleteMessage(idx); };
+    li.appendChild(btn);
+    li.appendChild(del);
+    ul.appendChild(li);
+  });
+}
+
+function deleteMessage(idx) {
+  let list = JSON.parse(localStorage.getItem("rsa_messages")||"[]");
+  list.splice(idx,1);
+  localStorage.setItem("rsa_messages", JSON.stringify(list));
+  renderMessages();
+}
+
+function clearMessages() {
+  if (confirm("모든 메시지를 삭제할까요?")) {
+    localStorage.removeItem("rsa_messages");
+    renderMessages();
+  }
+}
+</script>
+</body>
+</html>
